@@ -67,7 +67,6 @@ The initramfs also copies firmware to `/lib/firmware` and `/etc/firmware`.
 - 540×960 fixed layout, bottom navigation, dark theme.
 - Pages: Status, Services, Network, Storage, Power, Terminal.
 - Terminal uses `QTermWidget` (real PTY + VT100).
-- Language: English default; Turkish when `PANEL_LANG=tr` (env or `/etc/panel.conf`).
 - Runs under a supervisor in `rc.minimal`; a crash restarts it.
 
 ## Web UI

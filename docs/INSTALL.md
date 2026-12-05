@@ -127,11 +127,10 @@ install -Dm755 src/scripts/battery-guard /usr/local/bin/battery-guard
 install -Dm755 src/scripts/net-reconnect /usr/local/bin/net-reconnect
 install -Dm755 src/scripts/filebrowser-run /usr/local/bin/filebrowser-run
 install -Dm644 src/scripts/battery-guard.conf.example /etc/battery-guard.conf
-install -Dm644 config/panel.conf.example /etc/panel.conf
 install -Dm644 config/network.conf.example /etc/network.conf
 ```
 
-Adjust `/etc/panel.conf` (`PANEL_LANG=en` or `tr`), `/etc/network.conf`, `/etc/wpa_supplicant/wpa_supplicant.conf`.
+Adjust `/etc/network.conf` and `/etc/wpa_supplicant/wpa_supplicant.conf` for your network.
 
 ## 10. Web UI (optional)
 

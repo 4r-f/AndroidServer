@@ -42,24 +42,6 @@ static bool writeText(const QString &p, const QString &s) {
     return f.write(s.toUtf8()) == s.toUtf8().size();
 }
 
-// UI language: English by default; Turkish on our device via /etc/panel.conf
-static bool g_tr = false;
-static QString T(const QString &en, const QString &tr) { return g_tr ? tr : en; }
-
-static void loadPanelLanguage() {
-    QString lang = qEnvironmentVariable("PANEL_LANG");
-    if (lang.isEmpty()) {
-        for (const QString &line : readFile("/etc/panel.conf").split('\n')) {
-            if (line.trimmed().startsWith("PANEL_LANG=")) {
-                lang = line.section('=', 1, 1).trimmed();
-                if (lang.startsWith('\"') && lang.endsWith('\"')) lang = lang.mid(1, lang.size() - 2);
-                break;
-            }
-        }
-    }
-    g_tr = (lang.trimmed().toLower() == "tr");
-}
-
 static QString runCmd(const QString &cmd, int timeout = 4000) {
     QProcess p;
     p.setProcessChannelMode(QProcess::MergedChannels);
@@ -113,11 +95,11 @@ static double cpuTemp() {
 }
 
 static QString batteryStatusText(const QString &s) {
-    if (s == "Charging") return T("Charging", "Şarj oluyor");
-    if (s == "Discharging") return T("Discharging", "Deşarj oluyor");
-    if (s == "Full") return T("Full", "Dolu");
-    if (s == "Not charging") return T("Not charging", "Şarj yok");
-    if (s == "Unknown") return T("Unknown", "Bilinmiyor");
+    if (s == "Charging") return "Charging";
+    if (s == "Discharging") return "Discharging";
+    if (s == "Full") return "Full";
+    if (s == "Not charging") return "Not charging";
+    if (s == "Unknown") return "Unknown";
     return s;
 }
 
@@ -126,9 +108,9 @@ static QString uptimeText() {
     int d = int(sec / 86400); sec -= d * 86400;
     int h = int(sec / 3600); sec -= h * 3600;
     int m = int(sec / 60);
-    if (d > 0) return T("%1d %2h %3m", "%1g %2sa %3dk").arg(d).arg(h).arg(m);
-    if (h > 0) return T("%1h %2m", "%1sa %2dk").arg(h).arg(m);
-    return T("%1m", "%1dk").arg(m);
+    if (d > 0) return QString("%1d %2h %3m").arg(d).arg(h).arg(m);
+    if (h > 0) return QString("%1h %2m").arg(h).arg(m);
+    return QString("%1m").arg(m);
 }
 
 class MainWindow : public QWidget {
@@ -277,17 +259,17 @@ private:
         QVBoxLayout *v = new QVBoxLayout(p);
         v->setContentsMargins(12, 8, 12, 8);
         v->setSpacing(8);
-        v->addWidget(makeTitle(T("Server Status", "Sunucu Durumu")));
+        v->addWidget(makeTitle("Server Status"));
 
         QGridLayout *g = new QGridLayout;
         g->setSpacing(8);
         g->addWidget(makeCard("CPU", &cpuVal, &cpuSub), 0, 0);
         g->addWidget(makeCard("RAM", &ramVal, &ramSub), 0, 1);
-        g->addWidget(makeCard(T("Temperature", "Sıcaklık"), &tempVal, &tempSub), 1, 0);
-        g->addWidget(makeCard(T("Battery", "Pil"), &batVal, &batSub), 1, 1);
-        g->addWidget(makeCard(T("Uptime", "Çalışma Süresi"), &upVal, &upSub), 2, 0);
-        g->addWidget(makeCard(T("Network", "Ağ"), &netVal, &netSub), 2, 1);
-        QFrame *sys = makeCard(T("System", "Sistem"), &sysVal, &sysSub);
+        g->addWidget(makeCard("Temperature", &tempVal, &tempSub), 1, 0);
+        g->addWidget(makeCard("Battery", &batVal, &batSub), 1, 1);
+        g->addWidget(makeCard("Uptime", &upVal, &upSub), 2, 0);
+        g->addWidget(makeCard("Network", &netVal, &netSub), 2, 1);
+        QFrame *sys = makeCard("System", &sysVal, &sysSub);
         g->addWidget(sys, 3, 0, 1, 2);
         sysVal->setText("mt6737 · Linux 3.18.19");
         sysVal->setStyleSheet("font-size:18px;");
@@ -308,7 +290,7 @@ private:
         QVBoxLayout *v = new QVBoxLayout(p);
         v->setContentsMargins(12, 8, 12, 8);
         v->setSpacing(6);
-        v->addWidget(makeTitle(T("Services", "Servisler")));
+        v->addWidget(makeTitle("Services"));
 
         addService(v, "SSH (dropbear)", "dropbear",
                    []() { runCmd("rm -f /run/no_ssh"); },
@@ -328,7 +310,7 @@ private:
                    []() { runCmd("touch /run/no_panel; killall panel 2>/dev/null; sleep 1; rm -f /run/no_panel"); },
                    true, false);
 
-        addService(v, T("File Web UI", "Dosya Web UI"), "filebrowser",
+        addService(v, "File Web UI", "filebrowser",
                    []() { runCmd("rm -f /run/no_filebrowser; pidof filebrowser >/dev/null || (/usr/local/bin/filebrowser-run >>/var/log/filebrowser.log 2>&1 &)"); },
                    []() { runCmd("touch /run/no_filebrowser; killall filebrowser 2>/dev/null"); },
                    []() { runCmd("touch /run/no_filebrowser; killall filebrowser 2>/dev/null; sleep 1; rm -f /run/no_filebrowser; (/usr/local/bin/filebrowser-run >>/var/log/filebrowser.log 2>&1 &)"); },
@@ -369,16 +351,16 @@ private:
         names->setSpacing(1);
         QLabel *n = new QLabel(name);
         n->setObjectName("svcName");
-        QLabel *st = new QLabel(installed ? T("checking", "kontrol ediliyor") : T("not installed", "kurulu değil"));
+        QLabel *st = new QLabel(installed ? "checking" : "not installed");
         st->setObjectName("svcStatus");
         st->setProperty("installed", installed);
         names->addWidget(n);
         names->addWidget(st);
         h->addLayout(names, 1);
 
-        QPushButton *bStart = button(T("Start", "Başlat"));
-        QPushButton *bStop = button(T("Stop", "Durdur"));
-        QPushButton *bRestart = button(T("Restart", "Yenile"));
+        QPushButton *bStart = button("Start");
+        QPushButton *bStop = button("Stop");
+        QPushButton *bRestart = button("Restart");
         bStart->setFixedWidth(76);
         bStop->setFixedWidth(76);
         bRestart->setFixedWidth(76);
@@ -386,7 +368,7 @@ private:
             bStart->setEnabled(false);
             bStop->setEnabled(false);
             bRestart->setEnabled(false);
-            st->setText(T("not installed", "kurulu değil"));
+            st->setText("not installed");
         } else {
             connect(bStart, &QPushButton::clicked, this, [this, start]() { start(); updateServices(); });
             if (allowStop) {
@@ -409,7 +391,7 @@ private:
         QVBoxLayout *v = new QVBoxLayout(p);
         v->setContentsMargins(12, 8, 12, 8);
         v->setSpacing(8);
-        v->addWidget(makeTitle(T("Network", "Ağ")));
+        v->addWidget(makeTitle("Network"));
 
         QFrame *card = new QFrame;
         card->setObjectName("card");
@@ -418,9 +400,9 @@ private:
         cv->setSpacing(4);
         netIp = new QLabel("IP: --");
         netMac = new QLabel("MAC: --");
-        netGw = new QLabel(T("Gateway: --", "Ağ geçidi: --"));
+        netGw = new QLabel("Gateway: --");
         netDns = new QLabel("DNS: --");
-        netSig = new QLabel(T("Signal: --", "Sinyal: --"));
+        netSig = new QLabel("Signal: --");
         cv->addWidget(netIp);
         cv->addWidget(netMac);
         cv->addWidget(netGw);
@@ -429,9 +411,9 @@ private:
         v->addWidget(card);
 
         QHBoxLayout *h = new QHBoxLayout;
-        QPushButton *re = button(T("Reconnect", "Yeniden Bağlan"), "accent");
+        QPushButton *re = button("Reconnect", "accent");
         QPushButton *ping = button("Ping 1.1.1.1");
-        QPushButton *detail = button(T("Details", "Ayrıntı"));
+        QPushButton *detail = button("Details");
         h->addWidget(re);
         h->addWidget(ping);
         h->addWidget(detail);
@@ -444,13 +426,13 @@ private:
         v->addWidget(netDetail, 1);
 
         connect(re, &QPushButton::clicked, this, [this]() {
-            netDetail->setPlainText(T("Reconnecting WiFi...", "WiFi yeniden bağlanıyor..."));
+            netDetail->setPlainText("Reconnecting WiFi...");
             QCoreApplication::processEvents();
             netDetail->setPlainText(runCmd("/usr/local/bin/net-reconnect 2>&1", 12000));
             updateNetwork();
         });
         connect(ping, &QPushButton::clicked, this, [this]() {
-            netDetail->setPlainText(T("Ping test...", "Ping testi..."));
+            netDetail->setPlainText("Ping test...");
             QCoreApplication::processEvents();
             netDetail->setPlainText(runCmd("ping -c 3 -W 2 1.1.1.1 2>&1", 9000));
         });
@@ -465,13 +447,13 @@ private:
         QVBoxLayout *v = new QVBoxLayout(p);
         v->setContentsMargins(12, 8, 12, 8);
         v->setSpacing(8);
-        v->addWidget(makeTitle(T("Storage", "Depolama")));
+        v->addWidget(makeTitle("Storage"));
         storageList = new QVBoxLayout;
         storageList->setSpacing(6);
         v->addLayout(storageList);
         QHBoxLayout *h = new QHBoxLayout;
-        QPushButton *mountSd = button(T("Mount SD", "SD'yi Bağla"), "accent");
-        QPushButton *refresh = button(T("Refresh", "Yenile"));
+        QPushButton *mountSd = button("Mount SD", "accent");
+        QPushButton *refresh = button("Refresh");
         h->addWidget(mountSd);
         h->addWidget(refresh);
         v->addLayout(h);
@@ -489,19 +471,19 @@ private:
         QVBoxLayout *v = new QVBoxLayout(p);
         v->setContentsMargins(12, 8, 12, 8);
         v->setSpacing(8);
-        v->addWidget(makeTitle(T("Power & Battery", "Güç ve Pil")));
+        v->addWidget(makeTitle("Power & Battery"));
 
         QFrame *card = new QFrame;
         card->setObjectName("card");
         QVBoxLayout *cv = new QVBoxLayout(card);
         cv->setContentsMargins(12, 8, 12, 8);
         cv->setSpacing(3);
-        pwrCap = new QLabel(T("Battery: --", "Pil: --"));
-        pwrStatus = new QLabel(T("Status: --", "Durum: --"));
-        pwrVolt = new QLabel(T("Voltage: --", "Gerilim: --"));
-        pwrCur = new QLabel(T("Current: --", "Akım: --"));
-        pwrTemp = new QLabel(T("Battery temp: --", "Pil sıcaklığı: --"));
-        guardLbl = new QLabel(T("Battery protection: --", "Pil koruması: --"));
+        pwrCap = new QLabel("Battery: --");
+        pwrStatus = new QLabel("Status: --");
+        pwrVolt = new QLabel("Voltage: --");
+        pwrCur = new QLabel("Current: --");
+        pwrTemp = new QLabel("Battery temp: --");
+        guardLbl = new QLabel("Battery protection: --");
         cv->addWidget(pwrCap);
         cv->addWidget(pwrStatus);
         cv->addWidget(pwrVolt);
@@ -510,7 +492,7 @@ private:
         cv->addWidget(guardLbl);
         v->addWidget(card);
 
-        QPushButton *guardBtn = button(T("Toggle Protection", "Koruma Aç/Kapat"));
+        QPushButton *guardBtn = button("Toggle Protection");
         connect(guardBtn, &QPushButton::clicked, this, [this]() {
             if (QFile::exists("/run/battery-guard.off"))
                 QFile::remove("/run/battery-guard.off");
@@ -520,7 +502,7 @@ private:
         });
         v->addWidget(guardBtn);
 
-        QLabel *bl = new QLabel(T("Screen brightness", "Ekran parlaklığı"));
+        QLabel *bl = new QLabel("Screen brightness");
         brightness = new QSlider(Qt::Horizontal);
         brightness->setRange(10, 255);
         brightness->setValue(200);
@@ -531,9 +513,9 @@ private:
         v->addWidget(bl);
         v->addWidget(brightness);
 
-        QPushButton *off = button(T("Screen Off", "Ekranı Kapat"));
-        QPushButton *reboot = button(T("Reboot", "Yeniden Başlat"), "danger");
-        QPushButton *shutdown = button(T("Power Off", "Kapat"), "danger");
+        QPushButton *off = button("Screen Off");
+        QPushButton *reboot = button("Reboot", "danger");
+        QPushButton *shutdown = button("Power Off", "danger");
         v->addWidget(off);
         v->addWidget(reboot);
         v->addWidget(shutdown);
@@ -543,10 +525,10 @@ private:
         connect(reboot, &QPushButton::clicked, this, [this, reboot]() {
             if (!rebootArmed) {
                 rebootArmed = true;
-                reboot->setText(T("Are you sure? Tap again", "Emin misin? Tekrar bas"));
+                reboot->setText("Are you sure? Tap again");
                 QTimer::singleShot(3000, this, [this, reboot]() {
                     rebootArmed = false;
-                    reboot->setText(T("Reboot", "Yeniden Başlat"));
+                    reboot->setText("Reboot");
                 });
             } else {
                 QProcess::startDetached("/bin/sh", QStringList() << "-c" << "sync; reboot");
@@ -555,10 +537,10 @@ private:
         connect(shutdown, &QPushButton::clicked, this, [this, shutdown]() {
             if (!shutdownArmed) {
                 shutdownArmed = true;
-                shutdown->setText(T("Are you sure? Tap again", "Emin misin? Tekrar bas"));
+                shutdown->setText("Are you sure? Tap again");
                 QTimer::singleShot(3000, this, [this, shutdown]() {
                     shutdownArmed = false;
-                    shutdown->setText(T("Power Off", "Kapat"));
+                    shutdown->setText("Power Off");
                 });
             } else {
                 QProcess::startDetached("/bin/sh", QStringList() << "-c" << "sync; poweroff");
@@ -589,10 +571,10 @@ private:
         v->addWidget(term, 1);
 
         QHBoxLayout *tools = new QHBoxLayout;
-        QPushButton *kbd = button(T("Keyboard", "Klavye"));
+        QPushButton *kbd = button("Keyboard");
         QPushButton *ctrlc = button("Ctrl+C");
-        QPushButton *pgup = button(T("Page ↑", "Sayfa ↑"));
-        QPushButton *pgdn = button(T("Page ↓", "Sayfa ↓"));
+        QPushButton *pgup = button("Page ↑");
+        QPushButton *pgdn = button("Page ↓");
         tools->addWidget(kbd);
         tools->addWidget(ctrlc);
         tools->addWidget(pgup);
@@ -649,13 +631,13 @@ private:
                 g->addWidget(b, r, c);
             }
         }
-        QPushButton *space = new QPushButton(T("Space", "Boşluk"));
+        QPushButton *space = new QPushButton("Space");
         space->setFocusPolicy(Qt::NoFocus);
         space->setMinimumHeight(42);
         connect(space, &QPushButton::clicked, this, [this]() { if (term) term->sendText(" "); });
         g->addWidget(space, 5, 0, 1, 4);
 
-        QPushButton *bs = new QPushButton(T("Backspace", "Sil"));
+        QPushButton *bs = new QPushButton("Backspace");
         bs->setFocusPolicy(Qt::NoFocus);
         bs->setMinimumHeight(42);
         connect(bs, &QPushButton::clicked, this, [this]() {
@@ -666,7 +648,7 @@ private:
         });
         g->addWidget(bs, 5, 4, 1, 2);
 
-        QPushButton *enter = new QPushButton(T("Enter", "Gir"));
+        QPushButton *enter = new QPushButton("Enter");
         enter->setFocusPolicy(Qt::NoFocus);
         enter->setMinimumHeight(42);
         enter->setObjectName("accent");
@@ -678,7 +660,7 @@ private:
         });
         g->addWidget(enter, 5, 6, 1, 2);
 
-        QPushButton *hide = new QPushButton(T("Close", "Kapat"));
+        QPushButton *hide = new QPushButton("Close");
         hide->setFocusPolicy(Qt::NoFocus);
         hide->setMinimumHeight(42);
         connect(hide, &QPushButton::clicked, this, [this]() { keyboard->setVisible(false); });
@@ -769,7 +751,7 @@ private:
         nh->setSpacing(4);
         QButtonGroup *group = new QButtonGroup(this);
         group->setExclusive(true);
-        const QStringList names = {T("Status", "Durum"), T("Services", "Servis"), T("Network", "Ağ"), "Disk", T("Power", "Güç"), "Terminal"};
+        const QStringList names = {"Status", "Services", "Network", "Disk", "Power", "Terminal"};
         for (int i = 0; i < names.size(); ++i) nh->addWidget(navButton(names[i], i, group));
         root->addWidget(nav);
         group->button(0)->setChecked(true);
@@ -793,7 +775,7 @@ private:
             lastCpuTotal = total;
             lastCpuIdle = idle;
             cpuVal->setText(QString("%1%").arg(pct));
-            cpuSub->setText(T("4 cores · 1.4 GHz", "4 çekirdek · 1.4 GHz"));
+            cpuSub->setText("4 cores · 1.4 GHz");
         }
 
         // RAM
@@ -808,7 +790,7 @@ private:
         if (mt > 0) {
             long long used = (mt - mf) / 1024;
             ramVal->setText(QString("%1 / %2 MB").arg(used).arg(mt / 1024));
-            ramSub->setText(QString(T("free %1 MB", "boş %1 MB")).arg(mf / 1024));
+            ramSub->setText(QString("free %1 MB").arg(mf / 1024));
             ramBar->setValue(int(100 * (mt - mf) / mt));
         }
 
@@ -831,14 +813,14 @@ private:
         // uptime / load
         upVal->setText(uptimeText());
         QString load = readFile("/proc/loadavg").trimmed();
-        upSub->setText(T("load: ", "yük: ") + load.section(' ', 0, 2));
+        upSub->setText("load: " + load.section(' ', 0, 2));
 
         // network
         QString ip = ifaceIp("wlan0");
         if (ip.isEmpty()) {
-            netVal->setText(T("not connected", "bağlı değil"));
+            netVal->setText("not connected");
             netSub->setText("wlan0");
-            ipTop->setText(T("no network", "ağ yok"));
+            ipTop->setText("no network");
         } else {
             netVal->setText(ip.section('/', 0, 0));
             netSub->setText("wlan0 · SSH :22");
@@ -849,11 +831,11 @@ private:
 
         // power labels
         if (pwrCap) {
-            pwrCap->setText(QString(T("Battery: %1%", "Pil: %1%")).arg(cap));
-            pwrStatus->setText(T("Status: ", "Durum: ") + batteryStatusText(status));
-            pwrVolt->setText(QString(T("Voltage: %1 V", "Gerilim: %1 V")).arg(uv / 1e6, 0, 'f', 2));
-            pwrCur->setText(QString(T("Current: %1 mA", "Akım: %1 mA")).arg(cur < 0 ? -cur : cur));
-            pwrTemp->setText(QString(T("Battery temp: %1 °C", "Pil sıcaklığı: %1 °C")).arg(btemp / 10.0, 0, 'f', 1));
+            pwrCap->setText(QString("Battery: %1%").arg(cap));
+            pwrStatus->setText("Status: " + batteryStatusText(status));
+            pwrVolt->setText(QString("Voltage: %1 V").arg(uv / 1e6, 0, 'f', 2));
+            pwrCur->setText(QString("Current: %1 mA").arg(cur < 0 ? -cur : cur));
+            pwrTemp->setText(QString("Battery temp: %1 °C").arg(btemp / 10.0, 0, 'f', 1));
         }
     }
 
@@ -863,7 +845,7 @@ private:
             QLabel *lbl = row.second;
             if (!lbl->property("installed").toBool()) continue;
             bool up = !pidsOf(comm).isEmpty();
-            lbl->setText(up ? T("● running", "● çalışıyor") : T("○ stopped", "○ durdu"));
+            lbl->setText(up ? "● running" : "○ stopped");
             lbl->setStyleSheet(up ? "color:#5ddc8a;" : "color:#8fa3ba;");
         }
     }
@@ -871,11 +853,11 @@ private:
     void updateNetwork() {
         if (!netIp) return;
         QString ip = ifaceIp("wlan0");
-        netIp->setText("IP: " + (ip.isEmpty() ? QString(T("none", "yok")) : ip.section('/', 0, 0)));
+        netIp->setText("IP: " + (ip.isEmpty() ? QString("none") : ip.section('/', 0, 0)));
         netMac->setText("MAC: " + readFile("/sys/class/net/wlan0/address").trimmed());
         QString route = runCmd("ip route 2>/dev/null | grep '^default' | head -n 1", 1200).trimmed();
         QString gw = route.section("via ", 1, 1).section(' ', 0, 0);
-        netGw->setText(T("Gateway: ", "Ağ geçidi: ") + (gw.isEmpty() ? QString("--") : gw));
+        netGw->setText("Gateway: " + (gw.isEmpty() ? QString("--") : gw));
         QString dns;
         for (const QString &line : readFile("/etc/resolv.conf").split('\n'))
             if (line.startsWith("nameserver")) dns += line.section(' ', 1, 1) + " ";
@@ -890,11 +872,11 @@ private:
                     QString level = p[3];
                     if (qual.endsWith('.')) qual.chop(1);
                     if (level.endsWith('.')) level.chop(1);
-                    sig = T("level ", "seviye ") + level + " · " + T("link ", "link ") + qual;
+                    sig = "level " + level + " · " + "link " + qual;
                 }
             }
         }
-        netSig->setText(T("Signal: ", "Sinyal: ") + sig);
+        netSig->setText("Signal: " + sig);
     }
 
     void updateGuard() {
@@ -906,21 +888,21 @@ private:
         }
         int slate = readFile("/sys/class/power_supply/battery/batt_slate_mode").trimmed().toInt();
         bool off = QFile::exists("/run/battery-guard.off");
-        QString state = off ? QString(T("disabled", "kapalı")) : (slate ? QString(T("charging stopped", "şarj durduruldu")) : QString(T("charging enabled", "şarj açık")));
-        guardLbl->setText(QString(T("Battery protection: %1% → %2% · %3", "Pil koruması: %1% → %2% · %3")).arg(stop).arg(resume).arg(state));
+        QString state = off ? QString("disabled") : (slate ? QString("charging stopped") : QString("charging enabled"));
+        guardLbl->setText(QString("Battery protection: %1% → %2% · %3").arg(stop).arg(resume).arg(state));
     }
 
     void updatePower() {
         int cap = batteryCapacity();
         if (!pwrCap) return;
-        pwrCap->setText(QString(T("Battery: %1%", "Pil: %1%")).arg(cap));
-        pwrStatus->setText(T("Status: ", "Durum: ") + batteryStatusText(readFile("/sys/class/power_supply/battery/status").trimmed()));
+        pwrCap->setText(QString("Battery: %1%").arg(cap));
+        pwrStatus->setText("Status: " + batteryStatusText(readFile("/sys/class/power_supply/battery/status").trimmed()));
         long long uv = readFile("/sys/class/power_supply/battery/voltage_now").trimmed().toLongLong();
         long long cur = readFile("/sys/class/power_supply/battery/current_now").trimmed().toLongLong();
         int btemp = readFile("/sys/class/power_supply/battery/temp").trimmed().toInt();
-        pwrVolt->setText(QString(T("Voltage: %1 V", "Gerilim: %1 V")).arg(uv / 1e6, 0, 'f', 2));
-        pwrCur->setText(QString(T("Current: %1 mA", "Akım: %1 mA")).arg(cur < 0 ? -cur : cur));
-        pwrTemp->setText(QString(T("Battery temp: %1 °C", "Pil sıcaklığı: %1 °C")).arg(btemp / 10.0, 0, 'f', 1));
+        pwrVolt->setText(QString("Voltage: %1 V").arg(uv / 1e6, 0, 'f', 2));
+        pwrCur->setText(QString("Current: %1 mA").arg(cur < 0 ? -cur : cur));
+        pwrTemp->setText(QString("Battery temp: %1 °C").arg(btemp / 10.0, 0, 'f', 1));
     }
 
     void updateStorage() {
@@ -945,7 +927,7 @@ private:
             v->setSpacing(3);
             QLabel *t = new QLabel(QString("%1  →  %2").arg(dev, mnt));
             t->setObjectName("cardTitle");
-            QLabel *u = new QLabel(QString(T("%1 / %2 GB  (%3 free)", "%1 / %2 GB  (%3 boş)"))
+            QLabel *u = new QLabel(QString("%1 / %2 GB  (%3 free)")
                                    .arg(used / 1048576.0, 0, 'f', 1)
                                    .arg(total / 1048576.0, 0, 'f', 1)
                                    .arg(avail / 1048576.0, 0, 'f', 1));
@@ -960,11 +942,11 @@ private:
             storageList->addWidget(f);
         }
         if (storageList->count() == 0) {
-            QLabel *l = new QLabel(T("No mounted storage found.", "Bağlı depolama bulunamadı."));
+            QLabel *l = new QLabel("No mounted storage found.");
             storageList->addWidget(l);
         }
         QLabel *sd = new QLabel(QString("SD: %1").arg(
-            readFile("/proc/mounts").contains(" /mnt/sd ") ? T("mounted", "bağlı") : T("not mounted", "bağlı değil")));
+            readFile("/proc/mounts").contains(" /mnt/sd ") ? "mounted" : "not mounted"));
         sd->setObjectName("cardSub");
         storageList->addWidget(sd);
     }
@@ -1024,8 +1006,6 @@ int main(int argc, char **argv) {
         else if (QString(argv[i]) == "--run" && i + 1 < argc) runCmdStr = argv[++i];
         else if (QString(argv[i]) == "--shot-delay" && i + 1 < argc) shotDelay = QString(argv[++i]).toInt();
     }
-
-    loadPanelLanguage();
 
     MainWindow w;
     w.showFullScreen();
