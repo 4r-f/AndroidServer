@@ -1,0 +1,23 @@
+# Build artifacts
+*.img
+*.raw
+*.cpio.gz
+rootfs.tar.gz
+*.db
+*.log
+__pycache__/
+*.pyc
+
+# Device-specific / proprietary data (never commit)
+/backup/
+/boot_unpacked/
+/recovery_unpacked/
+/initramfs_stage/
+/rootfs/
+/properties.bin
+/6620_launcher
+/wifi_android.conf
+*.apk
+
+# OS
+.DS_Store

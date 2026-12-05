@@ -1,0 +1,8 @@
+# Static network configuration used by /etc/rc.minimal and net-reconnect
+SERVER_IP=192.168.1.100
+GATEWAY=192.168.1.1
+DNS1=192.168.1.1
+DNS2=1.1.1.1
+
+# Optional: force a specific WiFi MAC address
+# WIFI_MAC=02:00:00:00:00:01

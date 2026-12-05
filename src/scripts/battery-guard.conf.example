@@ -1,0 +1,7 @@
+# Battery protection thresholds (percent)
+STOP=80
+RESUME=75
+
+# Battery temperature thresholds (degrees Celsius)
+TEMP_STOP=45
+TEMP_RESUME=40

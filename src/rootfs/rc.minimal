@@ -1,0 +1,180 @@
+#!/bin/sh
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin
+[ -f /etc/network.conf ] && . /etc/network.conf
+SERVER_IP=${SERVER_IP:-192.168.1.100}
+GATEWAY=${GATEWAY:-192.168.1.1}
+DNS1=${DNS1:-192.168.1.1}
+DNS2=${DNS2:-1.1.1.1}
+mkdir -p /var/log /run /dev /etc/dropbear /data /system /efs
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sys /sys 2>/dev/null
+# no devtmpfs: ensure basic /dev nodes exist
+grep -q " /dev " /proc/mounts || mount -t tmpfs -o mode=755 none /dev 2>/dev/null
+mkdir -p /dev/pts /dev/block
+[ -c /dev/null ] || mknod -m 666 /dev/null c 1 3 2>/dev/null
+[ -c /dev/zero ] || mknod -m 666 /dev/zero c 1 5 2>/dev/null
+[ -c /dev/console ] || mknod -m 600 /dev/console c 5 1 2>/dev/null
+[ -c /dev/tty ] || mknod -m 666 /dev/tty c 5 0 2>/dev/null
+[ -c /dev/random ] || mknod -m 666 /dev/random c 1 8 2>/dev/null
+[ -c /dev/urandom ] || mknod -m 666 /dev/urandom c 1 9 2>/dev/null
+[ -c /dev/ptmx ] || mknod -m 666 /dev/ptmx c 5 2 2>/dev/null
+exec >>/var/log/boot.log 2>&1
+exec 0</dev/null
+K(){ echo "[rc] $*" > /dev/kmsg 2>/dev/null; }
+echo "=== rc v3 $(date 2>/dev/null) ==="
+K "rc v3 start"
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sys /sys 2>/dev/null
+grep -q " /dev " /proc/mounts || mount -t tmpfs -o mode=755 none /dev 2>/dev/null
+grep -q " /dev/pts " /proc/mounts || mount -t devpts -o gid=5,mode=620 devpts /dev/pts 2>/dev/null
+[ -c /dev/ptmx ] || { rm -f /dev/ptmx; mknod -m 666 /dev/ptmx c 5 2 2>/dev/null; }
+busybox mdev -s 2>/dev/null
+[ -b /dev/block/mmcblk0p26 ] || mknod -m 660 /dev/block/mmcblk0p26 b 179 26 2>/dev/null
+[ -b /dev/block/mmcblk0p10 ] || mknod -m 660 /dev/block/mmcblk0p10 b 179 10 2>/dev/null
+umount /mnt/cache 2>/dev/null; umount /mnt/sd 2>/dev/null
+mkdir -p /mnt/sd
+# SD karti veri/yedek diski olarak bagla (rootfs artik eMMC'de)
+grep -q " /mnt/sd " /proc/mounts || mount -t vfat -o rw /dev/mmcblk1p1 /mnt/sd 2>/dev/null
+if [ -f /etc/properties.bin ]; then cp /etc/properties.bin /dev/__properties__ 2>/dev/null && chmod 600 /dev/__properties__ && echo "props copied: $(ls -l /dev/__properties__ | awk '{print $5}')"; fi
+mount -t tmpfs tmp /run 2>/dev/null
+hostname mt6737 2>/dev/null
+ip link set lo up 2>/dev/null
+mkdir -p /run
+( sleep 240; [ -e /run/netok ] || { echo "[rc] WATCHDOG reboot" > /dev/kmsg 2>/dev/null; sync; reboot -f; } ) &
+
+[ -c /dev/wmtdetect ] || mknod -m 660 /dev/wmtdetect c 154 0
+[ -c /dev/wmtWifi ]   || mknod -m 660 /dev/wmtWifi c 153 0
+[ -c /dev/stpwmt ]    || mknod -m 660 /dev/stpwmt c 190 0
+[ -c /dev/stpbt ]     || mknod -m 660 /dev/stpbt c 192 0
+[ -c /dev/stpgps ]    || mknod -m 660 /dev/stpgps c 191 0
+[ -c /dev/ttyMT0 ]    || mknod -m 660 /dev/ttyMT0 c 204 209
+[ -c /dev/ttyMT1 ]    || mknod -m 600 /dev/ttyMT1 c 204 210
+[ -c /dev/ttyMT2 ]    || mknod -m 660 /dev/ttyMT2 c 204 211
+[ -c /dev/ttyMT3 ]    || mknod -m 600 /dev/ttyMT3 c 204 212
+[ -c /dev/ttyMT4 ]    || mknod -m 600 /dev/ttyMT4 c 204 213
+echo "tty: $(ls /dev/ttyMT* 2>/dev/null | tr '\n' ' ')"
+echo "devs: $(grep -E 'mtk_stp|mtk_wmt|ttyMT' /proc/devices | tr '\n' ' ')"
+
+mkdir -p /system /efs
+grep -q " /system " /proc/mounts || mount -t ext4 -o ro /dev/block/mmcblk0p26 /system 2>/dev/null && echo "system mounted"
+grep -q " /efs " /proc/mounts || mount -t ext4 -o rw /dev/block/mmcblk0p10 /efs 2>/dev/null && echo "efs mounted"
+mkdir -p /lib/firmware /etc/firmware
+if [ -d /system/etc/firmware ]; then
+  cp -a /system/etc/firmware/* /lib/firmware/ 2>/dev/null
+  cp -a /system/etc/firmware/* /etc/firmware/ 2>/dev/null
+fi
+echo "firmware: lib=$(ls /lib/firmware 2>/dev/null | wc -l) etc=$(ls /etc/firmware 2>/dev/null | wc -l)"
+
+export LD_LIBRARY_PATH=/system/lib
+export ANDROID_ROOT=/system
+export ANDROID_DATA=/data
+
+if [ -x /system/bin/wmt_loader ]; then
+  echo "-- wmt_loader --"
+  timeout 20 /system/bin/wmt_loader; echo "wmt_loader rc=$?"
+  K "wmt_loader done"
+  echo "devs2:"; grep -E 'mtk_stp|mtk_wmt' /proc/devices
+fi
+sleep 1
+if [ -x /system/bin/6620_launcher ]; then
+  echo "-- 6620_launcher -p (bg) --"
+  /system/bin/6620_launcher -p /system/etc/firmware/ </dev/null &
+  K "6620_launcher started"
+fi
+sleep 4
+P=$(pidof 6620_launcher)
+echo "6620 pid=$P"
+echo "syscall: $(cat /proc/$P/syscall 2>/dev/null)"
+echo "wchan: $(cat /proc/$P/wchan 2>/dev/null)"
+echo "fds: $(ls -l /proc/$P/fd 2>/dev/null | tr '\n' ' ')"
+cat /proc/$P/stack 2>/dev/null | head -n 8
+echo "--- dmesg after 6620 ---"; dmesg | grep -iE 'WMT_open|WMT-DEV|func_ctrl|STP|stp_' | tail -n 25
+
+try=0
+while [ $try -lt 3 ]; do
+  if [ -x /system/bin/macloader ]; then
+    timeout 20 /system/bin/macloader; echo "macloader rc=$? (try $try)"
+  fi
+  if [ -c /dev/wmtWifi ]; then
+    printf '1' > /dev/wmtWifi; echo "wmtWifi write rc=$?"
+  fi
+  sleep 4
+  [ -e /sys/class/net/wlan0 ] && break
+  try=$((try+1))
+done
+K "macloader done, wlan0=$(ls /sys/class/net 2>/dev/null | grep -c wlan0)"
+echo "--- dmesg after wlan attempt ---"; dmesg | grep -iE 'WIFI_open|WIFI_write|func_ctrl|CONSYS-HW-PWR|wlan0' | tail -n 20
+echo "ifaces: $(ls /sys/class/net 2>/dev/null | tr '\n' ' ')"
+K "ifaces: $(ls /sys/class/net 2>/dev/null | tr '\n' ' ')"
+
+if [ -e /sys/class/net/wlan0 ]; then
+  ip link set wlan0 down 2>/dev/null
+  [ -n "$WIFI_MAC" ] && ip link set wlan0 address "$WIFI_MAC" 2>/dev/null
+  timeout 15 ip link set wlan0 up 2>/dev/null
+  echo "wlan0 mac: $(cat /sys/class/net/wlan0/address 2>/dev/null)"
+  echo "-- wpa_supplicant --"
+  timeout 30 /sbin/wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant/wpa_supplicant.conf -D nl80211
+  echo "wpa rc=$?"
+  sleep 6
+  ip addr flush dev wlan0 2>/dev/null
+  ip addr add ${SERVER_IP}/24 dev wlan0 2>/dev/null
+  ip route add default via ${GATEWAY} dev wlan0 2>/dev/null
+  printf 'nameserver %s\nnameserver %s\n' "$DNS1" "$DNS2" > /etc/resolv.conf
+  ip addr show wlan0 2>/dev/null
+fi
+
+( while true; do
+    [ -e /run/no_ssh ] || /usr/sbin/dropbear -R -p 22 -P /run/dropbear.pid -F -E >>/var/log/dropbear.log 2>&1
+    sleep 1
+  done ) &
+echo "dropbear supervisor started"
+K "dropbear supervisor started"
+
+# Dokunmatik panel (varsa) supervisor
+if [ -x /usr/local/bin/panel-run ]; then
+  ( while true; do
+      [ -e /run/no_panel ] || /usr/local/bin/panel-run >>/var/log/panel.log 2>&1
+      sleep 2
+    done ) &
+  echo "panel supervisor started"
+  K "panel supervisor started"
+fi
+
+# Dosya web UI (Filebrowser)
+if [ -x /usr/local/bin/filebrowser-run ]; then
+  ( while true; do
+      [ -e /run/no_filebrowser ] || /usr/local/bin/filebrowser-run >>/var/log/filebrowser.log 2>&1
+      sleep 2
+    done ) &
+  echo "filebrowser supervisor started"
+  K "filebrowser supervisor started"
+fi
+
+# Pil koruma (AccA benzeri)
+if [ -x /usr/local/bin/battery-guard ]; then
+  ( while true; do
+      [ -e /run/no_battery_guard ] || /usr/local/bin/battery-guard
+      sleep 2
+    done ) &
+  echo "battery guard supervisor started"
+  K "battery guard supervisor started"
+fi
+
+if [ ! -e /stay ]; then
+  n=0
+  while [ $n -lt 100 ]; do
+    if ip addr show wlan0 2>/dev/null | grep -q "inet "; then
+      GW=$(ip route 2>/dev/null | awk '/^default/ {print $3; exit}')
+      if { [ -n "$GW" ] && ping -c1 -W2 "$GW" >/dev/null 2>&1; } || ping -c1 -W2 1.1.1.1 >/dev/null 2>&1; then
+        if [ -f /run/dropbear.pid ] && kill -0 "$(cat /run/dropbear.pid)" 2>/dev/null; then
+          echo "NET+SSH OK gw=$GW"; K "NET+SSH OK, staying"; touch /run/netok; break
+        fi
+      fi
+    fi
+    [ -e /sys/class/net/usb0 ] && { K "usb0"; touch /run/netok; break; }
+    sleep 1; n=$((n+1))
+  done
+  if [ ! -e /run/netok ]; then echo "no network, watchdog waiting"; K "no net"; fi
+fi
+[ -w /sys/class/leds/lcd-backlight/brightness ] && echo 200 > /sys/class/leds/lcd-backlight/brightness
+echo "=== rc v3 done ==="

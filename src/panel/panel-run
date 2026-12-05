@@ -1,0 +1,9 @@
+#!/bin/sh
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin
+export QT_QPA_PLATFORM=linuxfb:fb=/dev/fb0
+export QT_QPA_GENERIC_PLUGINS=evdevtouch
+export QT_QPA_FB_HIDECURSOR=1
+export XDG_RUNTIME_DIR=/run/panel
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 700 "$XDG_RUNTIME_DIR"
+exec /usr/local/bin/panel "$@"

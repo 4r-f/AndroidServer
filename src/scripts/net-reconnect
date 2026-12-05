@@ -1,0 +1,18 @@
+#!/bin/sh
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin
+[ -f /etc/network.conf ] && . /etc/network.conf
+SERVER_IP=${SERVER_IP:-192.168.1.100}
+GATEWAY=${GATEWAY:-192.168.1.1}
+DNS1=${DNS1:-192.168.1.1}
+DNS2=${DNS2:-1.1.1.1}
+ip link set wlan0 down 2>/dev/null
+ip link set wlan0 up 2>/dev/null
+killall wpa_supplicant 2>/dev/null
+sleep 1
+/sbin/wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant/wpa_supplicant.conf -D nl80211
+sleep 6
+ip addr flush dev wlan0 2>/dev/null
+ip addr add ${SERVER_IP}/24 dev wlan0 2>/dev/null
+ip route add default via ${GATEWAY} dev wlan0 2>/dev/null
+printf 'nameserver %s\nnameserver %s\n' "$DNS1" "$DNS2" > /etc/resolv.conf
+echo "WiFi: $(ip -4 addr show wlan0 2>/dev/null | awk '/inet / {print $2; exit}')"

@@ -1,0 +1,52 @@
+#!/bin/sh
+# AccA-like battery protection: stop charging at STOP%, resume at RESUME%.
+# If temperature >= TEMP_STOP, stop charging; resume below TEMP_RESUME.
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin
+
+B=/sys/class/power_supply/battery
+CONF=/etc/battery-guard.conf
+STOP=80
+RESUME=75
+TEMP_STOP=45
+TEMP_RESUME=40
+[ -f "$CONF" ] && . "$CONF"
+
+mkdir -p /run /var/log
+log() { echo "$(date '+%F %T') $*" >> /var/log/battery-guard.log; }
+log "start STOP=$STOP RESUME=$RESUME TEMP_STOP=$TEMP_STOP TEMP_RESUME=$TEMP_RESUME"
+
+last=""
+while true; do
+  cap=$(cat "$B/capacity" 2>/dev/null)
+  temp=$(cat "$B/temp" 2>/dev/null)
+  slate=$(cat "$B/batt_slate_mode" 2>/dev/null)
+  [ -z "$cap" ] && { sleep 30; continue; }
+  [ -z "$temp" ] && temp=0
+  t=$((temp / 10))
+
+  want="$slate"
+  reason=""
+  if [ -e /run/battery-guard.off ]; then
+    want=0
+    reason="disabled"
+  elif [ "$t" -ge "$TEMP_STOP" ]; then
+    want=1
+    reason="temp ${t}C >= ${TEMP_STOP}C"
+  elif [ "$cap" -ge "$STOP" ]; then
+    want=1
+    reason="cap ${cap}% >= ${STOP}%"
+  elif [ "$cap" -le "$RESUME" ]; then
+    want=0
+    reason="cap ${cap}% <= ${RESUME}%"
+  fi
+
+  if [ "$want" != "$slate" ]; then
+    if echo "$want" > "$B/batt_slate_mode" 2>/dev/null; then
+      log "slate $slate -> $want ($reason, cap=$cap temp=${t}C)"
+    else
+      log "WRITE FAILED want=$want ($reason, cap=$cap temp=${t}C)"
+    fi
+  fi
+  echo "$cap $t $slate $want" > /run/battery-guard.state 2>/dev/null
+  sleep 30
+done
